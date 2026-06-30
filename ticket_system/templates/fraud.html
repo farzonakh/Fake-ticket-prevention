@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Fraud Monitor | TransitSec{% endblock %}
+{% block page_title %}Fraud Monitoring{% endblock %}
+{% block eyebrow %}Threat Events and Security Alerts{% endblock %}
+{% block actions %}
+  <button class="btn btn-danger btn-sm" data-action="simulate-attacks">
+    <i class="bi bi-lightning-charge"></i> Run simulation
+  </button>
+{% endblock %}
+
+{% block content %}
+
+<!-- ── Metric cards ─────────────────────────────────────────────────────── -->
+<section class="metric-grid" id="fraudMetricGrid">
+  <article class="metric-card">
+    <span>Total fraud events</span>
+    <strong id="fraudTotal">—</strong>
+    <small>All time</small>
+  </article>
+  <article class="metric-card">
+    <span>Critical events</span>
+    <strong id="fraudCritical" style="color:#fb7185;">—</strong>
+    <small>Severity: critical</small>
+  </article>
+  <article class="metric-card">
+    <span>Open / unresolved</span>
+    <strong id="fraudOpen" style="color:#f59e0b;">—</strong>
+    <small>Awaiting review</small>
+  </article>
+  <article class="metric-card">
+    <span>Events today</span>
+    <strong id="fraudToday" style="color:#38bdf8;">—</strong>
+    <small>Last 24 hours</small>
+  </article>
+</section>
+
+<!-- ── Alert feed + type chart ─────────────────────────────────────────── -->
+<section class="row g-3">
+  <div class="col-12 col-xl-4">
+    <div class="panel h-100">
+      <h2>Alert Feed</h2>
+      <div id="fraudAlertList" class="alert-list mt-3"></div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-8">
+    <div class="panel chart-panel">
+      <h2>Fraud Events by Type</h2>
+      <canvas id="fraudTypeChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ── Timeline + severity charts ──────────────────────────────────────── -->
+<section class="row g-3 mt-0">
+  <div class="col-12 col-lg-8">
+    <div class="panel chart-panel">
+      <div class="section-heading">
+        <h2>Fraud Events Over Time</h2>
+        <span class="text-muted small">Last 14 days</span>
+      </div>
+      <canvas id="fraudTimelineChart"></canvas>
+    </div>
+  </div>
+  <div class="col-12 col-lg-4">
+    <div class="panel chart-panel h-100">
+      <h2>Severity Distribution</h2>
+      <canvas id="fraudSeverityChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<!-- ── Event log table ──────────────────────────────────────────────────── -->
+<section class="panel mt-3">
+  <div class="section-heading">
+    <h2>Fraud Event Log</h2>
+    <span>Generated from validation and attack detection</span>
+  </div>
+  <div class="table-responsive mt-3">
+    <table class="table table-dark table-hover align-middle data-table">
+      <thead>
+        <tr>
+          <th>Created</th>
+          <th>Severity</th>
+          <th>Event</th>
+          <th>Ticket</th>
+          <th>Description</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="fraudEventsTable"></tbody>
+    </table>
+  </div>
+</section>
+
+{% endblock %}

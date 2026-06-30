@@ -1,0 +1,4 @@
+Flask==3.0.3
+qrcode[pil]==7.4.2
+scikit-learn==1.8.0
+joblib==1.5.3

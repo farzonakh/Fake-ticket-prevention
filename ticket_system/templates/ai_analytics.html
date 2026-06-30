@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}AI Analytics | TransitSec{% endblock %}
+{% block page_title %}AI Analytics{% endblock %}
+{% block eyebrow %}Isolation Forest Fraud Intelligence{% endblock %}
+{% block actions %}
+  <button class="btn btn-outline-info btn-sm" data-action="train-ai">
+    <i class="bi bi-cpu"></i> Train model
+  </button>
+{% endblock %}
+
+{% block content %}
+<section class="row g-3">
+  <div class="col-12 col-xl-4">
+    <div class="panel h-100">
+      <h2>Model Status</h2>
+      <dl class="model-list mt-3">
+        <dt>Algorithm</dt>
+        <dd id="aiAlgorithm">Loading...</dd>
+        <dt>Version</dt>
+        <dd id="aiVersion">Loading...</dd>
+        <dt>Training data</dt>
+        <dd id="aiTrainingData">Loading...</dd>
+      </dl>
+      <div id="aiFeatureList" class="feature-list"></div>
+    </div>
+  </div>
+  <div class="col-12 col-xl-8">
+    <div class="panel chart-panel">
+      <h2>Average AI Risk by Route</h2>
+      <canvas id="aiRouteChart"></canvas>
+    </div>
+  </div>
+</section>
+
+<section class="panel mt-3">
+  <div class="section-heading">
+    <h2>High-Risk AI Detections</h2>
+    <span>Scores over 50 or anomaly flag</span>
+  </div>
+  <div class="table-responsive mt-3">
+    <table class="table table-dark table-hover align-middle data-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Ticket</th>
+          <th>Route</th>
+          <th>AI Risk</th>
+          <th>Anomaly</th>
+          <th>Reason</th>
+        </tr>
+      </thead>
+      <tbody id="aiRiskTable"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

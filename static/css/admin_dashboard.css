@@ -1,0 +1,498 @@
+:root {
+  --app-bg: #0b111b;
+  --sidebar-bg: #080d15;
+  --panel-bg: #111a27;
+  --panel-bg-2: #0f1724;
+  --border: #253449;
+  --text: #ecf3ff;
+  --muted: #91a0b6;
+  --accent: #22d3ee;
+  --accent-2: #38bdf8;
+  --danger: #fb7185;
+  --warning: #f59e0b;
+  --success: #34d399;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--app-bg);
+  color: var(--text);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  padding: 22px 18px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 54px;
+  margin-bottom: 22px;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #0891b2, #1d4ed8);
+}
+
+.brand strong,
+.brand small {
+  display: block;
+}
+
+.brand small,
+.sidebar-footer,
+.eyebrow,
+.metric-card small,
+.metric-card span,
+.section-heading span,
+.model-list dt {
+  color: var(--muted);
+}
+
+.sidebar .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #b8c4d6;
+  font-weight: 650;
+}
+
+.sidebar .nav-link:hover,
+.sidebar .nav-link.active {
+  color: var(--text);
+  background: #142033;
+}
+
+.sidebar .nav-link.active {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.sidebar-footer {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-bg-2);
+  font-size: 0.88rem;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 14px var(--success);
+}
+
+.content {
+  min-width: 0;
+  padding: 28px;
+}
+
+.page-topbar,
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.page-topbar {
+  margin-bottom: 20px;
+}
+
+.topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+h1,
+h2 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: clamp(1.8rem, 3vw, 2.65rem);
+  font-weight: 800;
+}
+
+h2 {
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.panel,
+.metric-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-bg);
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.24);
+}
+
+.panel {
+  padding: 18px;
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.metric-card {
+  min-height: 126px;
+  padding: 18px;
+}
+
+.metric-card strong {
+  display: block;
+  margin: 8px 0 4px;
+  font-size: 2rem;
+  line-height: 1.1;
+}
+
+.alert-list {
+  display: grid;
+  gap: 10px;
+}
+
+.alert-item {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid #4f2630;
+  border-radius: 8px;
+  background: #1d1119;
+}
+
+.alert-item strong {
+  color: var(--danger);
+  text-transform: uppercase;
+}
+
+.alert-item small {
+  color: var(--muted);
+}
+
+.alert-empty,
+.result-box,
+.scan-result {
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--panel-bg-2);
+}
+
+.scan-result {
+  display: grid;
+  place-items: center;
+  min-height: 220px;
+  text-align: center;
+}
+
+.scan-result i {
+  color: var(--accent);
+  font-size: 3rem;
+}
+
+.scan-result.valid {
+  border-color: #166534;
+  background: #0f1c19;
+}
+
+.scan-result.invalid {
+  border-color: #7f1d1d;
+  background: #211218;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  color: #bff7ff;
+  background: #0e3442;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pill.danger {
+  color: #ffd6de;
+  background: #4a1420;
+}
+
+.pill.warning {
+  color: #ffefc2;
+  background: #402b0b;
+}
+
+.pill.success {
+  color: #ceffed;
+  background: #0f372a;
+}
+
+.chart-panel canvas {
+  width: 100%;
+  max-height: 280px;
+  margin-top: 16px;
+}
+
+.wide-chart canvas {
+  max-height: 340px;
+}
+
+.data-table {
+  min-width: 820px;
+  margin-bottom: 0;
+}
+
+.data-table th {
+  color: #c9d5e8;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+.data-table td {
+  color: #d6dfed;
+  font-size: 0.88rem;
+  vertical-align: middle;
+}
+
+.data-table td.text-muted-cell {
+  color: var(--muted);
+}
+
+.form-control,
+.form-select {
+  border-color: var(--border);
+  background-color: #0b1320;
+  color: var(--text);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 0.2rem rgba(34, 211, 238, 0.15);
+}
+
+.code-input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.85rem;
+}
+
+.model-list {
+  display: grid;
+  gap: 6px;
+}
+
+.model-list dd {
+  margin-bottom: 12px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.feature-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.table-preview {
+  max-height: 420px;
+  overflow: auto;
+}
+
+.qr-preview {
+  max-width: 110px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+@media (max-width: 980px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+  }
+
+  .sidebar-footer {
+    position: static;
+    margin-top: 18px;
+  }
+
+  .content {
+    padding: 18px;
+  }
+
+  .page-topbar,
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .alert-item {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Live fraud toast notifications ─────────────────────────────────────────
+   Toasts slide in from the right whenever a new fraud event is detected.
+   They stack vertically, auto-dismiss after 8 s, and can be closed manually.
+─────────────────────────────────────────────────────────────────────────── */
+#toastContainer {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 360px;
+  pointer-events: none;   /* let clicks pass through the empty container */
+}
+
+.fraud-toast {
+  background: #1a0d0f;
+  border: 1px solid #7f1d1d;
+  border-left: 4px solid var(--danger);
+  border-radius: 10px;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateX(110%);
+  transition: transform 0.35s cubic-bezier(.22,.68,0,1.2), opacity 0.35s ease;
+  pointer-events: all;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+}
+
+.fraud-toast.fraud-toast-show {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.fraud-toast-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  background: rgba(251, 113, 133, 0.08);
+  border-bottom: 1px solid #4f2630;
+  color: var(--danger);
+  font-size: 0.84rem;
+}
+
+.fraud-toast-close {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1.1rem;
+  line-height: 1;
+  padding: 0;
+  margin-left: 4px;
+}
+
+.fraud-toast-close:hover { color: var(--text); }
+
+.fraud-toast-body {
+  padding: 10px 12px 13px;
+  color: var(--text);
+}
+
+/* ── Live monitoring dot ─────────────────────────────────────────────────────
+   Pulsing green dot = system is actively polling for fraud.
+   Switches to red + faster pulse when a new fraud event arrives.
+─────────────────────────────────────────────────────────────────────────── */
+.live-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+  animation: livePulse 2s ease-in-out infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+  flex-shrink: 0;
+}
+
+.live-dot.live-dot-alert {
+  background: var(--danger);
+  box-shadow: 0 0 14px var(--danger);
+  animation: alertPulse 0.5s ease-in-out infinite;
+}
+
+@keyframes livePulse {
+  0%, 100% { opacity: 1;   box-shadow: 0 0 8px var(--success); }
+  50%       { opacity: 0.4; box-shadow: 0 0 3px var(--success); }
+}
+
+@keyframes alertPulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.3; }
+}
+
+/* ── Panel flash on new fraud event ─────────────────────────────────────────
+   The Live Fraud Alerts panel briefly glows red when new events arrive.
+─────────────────────────────────────────────────────────────────────────── */
+.panel-flash {
+  animation: panelFlash 1.5s ease-out forwards;
+}
+
+@keyframes panelFlash {
+  0%   { border-color: var(--danger); box-shadow: 0 0 24px rgba(251, 113, 133, 0.35); }
+  100% { border-color: var(--border); box-shadow: 0 18px 45px rgba(0, 0, 0, 0.24); }
+}

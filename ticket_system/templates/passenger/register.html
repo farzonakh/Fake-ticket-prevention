@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create Account — TransitSec</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: #0f172a; }
+    .auth-card { max-width: 420px; }
+  </style>
+</head>
+<body class="text-light d-flex align-items-center justify-content-center min-vh-100">
+  <div class="auth-card w-100 px-3">
+    <div class="text-center mb-4">
+      <i class="bi bi-bus-front fs-1 text-info"></i>
+      <h4 class="mt-2 fw-bold">TransitSec</h4>
+      <p class="text-muted small">Create a passenger account</p>
+    </div>
+
+    <div class="card bg-body-secondary border-secondary shadow">
+      <div class="card-body p-4">
+        {% if error %}
+        <div class="alert alert-danger py-2 small">{{ error }}</div>
+        {% endif %}
+
+        <form method="post" action="{{ url_for('passenger.register') }}">
+          <div class="mb-3">
+            <label class="form-label small" for="full_name">Full name</label>
+            <input class="form-control" type="text" id="full_name" name="full_name" required autofocus
+                   placeholder="Amina Rossi">
+          </div>
+          <div class="mb-3">
+            <label class="form-label small" for="email">Email address</label>
+            <input class="form-control" type="email" id="email" name="email" required
+                   placeholder="you@example.com">
+          </div>
+          <div class="mb-4">
+            <label class="form-label small" for="password">Password</label>
+            <input class="form-control" type="password" id="password" name="password" required
+                   minlength="6" placeholder="At least 6 characters">
+          </div>
+          <button class="btn btn-info w-100" type="submit">
+            <i class="bi bi-person-plus"></i> Create account
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <p class="text-center text-muted small mt-3">
+      Already have an account?
+      <a href="{{ url_for('passenger.login_page') }}" class="text-info text-decoration-none">Sign in</a>
+    </p>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

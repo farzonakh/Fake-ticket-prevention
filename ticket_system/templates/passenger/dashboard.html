@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Tickets — TransitSec</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: #0f172a; }
+
+    /* ── buy panel form inputs ── */
+    #buyPanelBody .form-control,
+    #buyPanelBody .form-select {
+      background: #0f172a;
+      border-color: #334155;
+      color: #f1f5f9;
+      font-size: 0.875rem;
+    }
+    #buyPanelBody .form-control:focus,
+    #buyPanelBody .form-select:focus {
+      background: #0f172a;
+      border-color: #38bdf8;
+      color: #f1f5f9;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, .15);
+    }
+    #buyPanelBody .form-control::placeholder { color: #475569; }
+
+    /* ── ticket cards ── */
+    .ticket-card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 1rem;
+    }
+    .ticket-card.ticket-expired { opacity: 0.55; border-color: #4b1c1c; }
+    .ticket-card.ticket-used   { opacity: 0.55; border-color: #2d3748; }
+
+    .qr-img {
+      width: 120px; height: 120px;
+      border-radius: 6px; background: #fff; padding: 4px; display: block;
+    }
+
+    .progress { background: #334155; }
+    .progress-bar { transition: width 1s linear; }
+
+    /* ── card number font ── */
+    .font-card { font-family: 'Courier New', monospace; letter-spacing: 0.1em; }
+  </style>
+</head>
+<body class="text-light">
+
+  <!-- Navbar -->
+  <nav class="navbar bg-body-secondary border-bottom border-secondary px-4 py-3">
+    <span class="navbar-brand fw-bold mb-0">
+      <i class="bi bi-bus-front text-info me-2"></i>TransitSec
+    </span>
+    <div class="d-flex align-items-center gap-3">
+      <span class="text-muted small"><i class="bi bi-person-circle me-1"></i>{{ passenger_name }}</span>
+      <form method="POST" action="{{ url_for('passenger.logout') }}" class="d-inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm">
+          <i class="bi bi-box-arrow-right"></i> Log out
+        </button>
+      </form>
+    </div>
+  </nav>
+
+  <div class="container py-4">
+    <div class="row g-4">
+
+      <!-- ── Left: buy panel ── -->
+      <div class="col-12 col-md-4 col-lg-3">
+        <div class="card bg-body-secondary border-secondary">
+          <div class="card-body p-3" id="buyPanelBody">
+            <!-- JS will render selection / payment / processing / approved here -->
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Right: ticket list ── -->
+      <div class="col-12 col-md-8 col-lg-9">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <h5 class="mb-0"><i class="bi bi-collection text-info me-2"></i>My Tickets</h5>
+          <div class="d-flex gap-2 align-items-center">
+            <!-- Journey cap widget — updated by loadTripsToday() on init -->
+            <div id="tripCapWidget" class="rounded px-2 py-1 d-none"
+                 style="background:#1e293b; border:1px solid #334155; font-size:0.75rem; white-space:nowrap;">
+              <i class="bi bi-signpost-2 me-1 text-info"></i>
+              <span id="tripCapText" class="text-light">— trips today</span>
+              <div class="progress mt-1" style="height:3px; width:80px;">
+                <div id="tripCapBar" class="progress-bar" style="width:0%;"></div>
+              </div>
+            </div>
+            <a href="/zone-map?back=/passenger/dashboard" target="_blank" class="btn btn-outline-info btn-sm">
+              <i class="bi bi-map me-1"></i> Zone Map
+            </a>
+            <button class="btn btn-outline-secondary btn-sm" onclick="loadTickets()">
+              <i class="bi bi-arrow-clockwise"></i> Refresh
+            </button>
+          </div>
+        </div>
+        <div id="ticketList">
+          <p class="text-muted small">Loading your tickets...</p>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // ═══════════════════════════════════════════════════════════════
+    //  HELPERS
+    // ═══════════════════════════════════════════════════════════════
+
+    function escapeHtml(v) {
+      const d = document.createElement('div');
+      d.textContent = (v === null || v === undefined) ? '' : String(v);
+      return d.innerHTML;
+    }
+
+    function formatMMSS(totalSeconds) {
+      const s = Math.max(0, Math.floor(totalSeconds));
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    // ═══════════════════════════════════════════════════════════════
+    //  BUY PANEL — state machine
+    // ═══════════════════════════════════════════════════════════════
+
+    const PRICES = {
+      'Messina AB zone':  { '60': '1.50', '5': '1.50' },
+      'Messina ABC zone': { '60': '2.00', '5': '2.00' },
+    };
+
+    function getPrice(route, mins) {
+      return PRICES[route]?.[String(mins)] ?? '1.50';
+    }
+
+    let pendingRoute   = 'Messina AB zone';
+    let pendingMinutes = 60;
+    let pendingPrice   = '1.50';
+
+    // ── Step 1: selection ─────────────────────────────────────────
+
+    function showSelection(errorMsg = '') {
+      pendingPrice = getPrice(pendingRoute, pendingMinutes);
+      const panel = document.getElementById('buyPanelBody');
+      panel.innerHTML = `
+        <h6 class="fw-semibold text-info mb-3">
+          <i class="bi bi-ticket-perforated me-1"></i>Buy a Ticket
+        </h6>
+
+        ${errorMsg ? `<div class="alert alert-danger py-2 small mb-3">
+          <i class="bi bi-exclamation-triangle me-1"></i>${escapeHtml(errorMsg)}
+        </div>` : ''}
+
+        <div class="mb-3">
+          <label class="form-label small text-muted mb-1">Route</label>
+          <select class="form-select form-select-sm" id="selRoute">
+            <option value="Messina AB zone"  ${pendingRoute === 'Messina AB zone'  ? 'selected' : ''}>Messina AB zone</option>
+            <option value="Messina ABC zone" ${pendingRoute === 'Messina ABC zone' ? 'selected' : ''}>Messina ABC zone</option>
+          </select>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small text-muted mb-1">Duration</label>
+          <select class="form-select form-select-sm" id="selMinutes">
+            <option value="60" ${pendingMinutes === 60 ? 'selected' : ''}>60 minutes</option>
+            <option value="5"  ${pendingMinutes === 5  ? 'selected' : ''}>5 minutes (test)</option>
+          </select>
+        </div>
+
+        <div class="rounded p-2 mb-4 text-center" style="background:#0f172a;border:1px solid #334155;">
+          <div class="text-muted" style="font-size:0.72rem;">Total amount</div>
+          <div class="fw-bold text-info fs-5 mt-1" id="pricePreview">€${pendingPrice}</div>
+        </div>
+
+        <button class="btn btn-info btn-sm w-100 fw-semibold" id="continueBtn">
+          Continue to Payment <i class="bi bi-arrow-right ms-1"></i>
+        </button>`;
+
+      const routeSel = document.getElementById('selRoute');
+      const minsSel  = document.getElementById('selMinutes');
+      const priceEl  = document.getElementById('pricePreview');
+
+      function refreshPrice() {
+        pendingRoute   = routeSel.value;
+        pendingMinutes = parseInt(minsSel.value, 10);
+        pendingPrice   = getPrice(pendingRoute, pendingMinutes);
+        priceEl.textContent = '€' + pendingPrice;
+      }
+      routeSel.addEventListener('change', refreshPrice);
+      minsSel.addEventListener('change', refreshPrice);
+
+      document.getElementById('continueBtn').addEventListener('click', () => {
+        pendingRoute   = routeSel.value;
+        pendingMinutes = parseInt(minsSel.value, 10);
+        pendingPrice   = getPrice(pendingRoute, pendingMinutes);
+        showPayment();
+      });
+    }
+
+    // ── Step 2: payment form ──────────────────────────────────────
+
+    function showPayment(errorMsg = '') {
+      const panel = document.getElementById('buyPanelBody');
+      panel.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h6 class="fw-semibold text-info mb-0">
+            <i class="bi bi-credit-card me-1"></i>Payment
+          </h6>
+          <span class="badge bg-body-tertiary border border-secondary" style="font-size:0.7rem;">
+            <i class="bi bi-lock-fill text-success me-1"></i>Secure
+          </span>
+        </div>
+
+        <div class="rounded p-2 mb-3" style="background:#0f172a;border:1px solid #334155;">
+          <div class="text-muted" style="font-size:0.72rem;">
+            <i class="bi bi-map me-1"></i>${escapeHtml(pendingRoute)}
+            &nbsp;·&nbsp;
+            <i class="bi bi-clock me-1"></i>${pendingMinutes} min
+          </div>
+          <div class="fw-bold text-info mt-1">€${pendingPrice}</div>
+        </div>
+
+        ${errorMsg ? `<div class="alert alert-danger py-2 small mb-3">
+          <i class="bi bi-exclamation-triangle me-1"></i>${escapeHtml(errorMsg)}
+        </div>` : ''}
+
+        <div class="mb-3">
+          <label class="form-label small text-muted mb-1">Card Number</label>
+          <div class="position-relative">
+            <input type="text" id="cardNumber"
+                   class="form-control form-control-sm pe-5 font-card"
+                   placeholder="1234 5678 9012 3456"
+                   maxlength="19" inputmode="numeric" autocomplete="cc-number">
+            <i class="bi bi-credit-card position-absolute top-50 end-0 translate-middle-y me-2 text-muted"
+               style="font-size:0.85rem; pointer-events:none;"></i>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label small text-muted mb-1">Cardholder Name</label>
+          <input type="text" id="cardName"
+                 class="form-control form-control-sm"
+                 placeholder="JOHN DOE" autocomplete="cc-name"
+                 style="text-transform:uppercase; letter-spacing:0.04em;">
+        </div>
+
+        <div class="row g-2 mb-4">
+          <div class="col-7">
+            <label class="form-label small text-muted mb-1">Expiry</label>
+            <input type="text" id="cardExpiry"
+                   class="form-control form-control-sm font-card"
+                   placeholder="MM/YY" maxlength="5" inputmode="numeric" autocomplete="cc-exp">
+          </div>
+          <div class="col-5">
+            <label class="form-label small text-muted mb-1">CVV</label>
+            <input type="password" id="cardCvv"
+                   class="form-control form-control-sm"
+                   placeholder="···" maxlength="3" inputmode="numeric" autocomplete="cc-csc">
+          </div>
+        </div>
+
+        <button class="btn btn-info btn-sm w-100 fw-semibold mb-2" id="payBtn">
+          <i class="bi bi-lock-fill me-1"></i>Pay €${pendingPrice}
+        </button>
+        <button class="btn btn-link text-muted p-0 w-100" style="font-size:0.8rem;"
+                onclick="showSelection()">
+          ← Back to selection
+        </button>`;
+
+      // Card number auto-format: groups of 4 separated by spaces
+      document.getElementById('cardNumber').addEventListener('input', function () {
+        const digits = this.value.replace(/\D/g, '').slice(0, 16);
+        this.value = digits.match(/.{1,4}/g)?.join(' ') ?? digits;
+      });
+
+      // Expiry auto-slash after MM
+      document.getElementById('cardExpiry').addEventListener('input', function () {
+        const digits = this.value.replace(/\D/g, '').slice(0, 4);
+        this.value = digits.length >= 3 ? digits.slice(0, 2) + '/' + digits.slice(2) : digits;
+      });
+
+      // Cardholder name to uppercase live
+      document.getElementById('cardName').addEventListener('input', function () {
+        const pos = this.selectionStart;
+        this.value = this.value.toUpperCase();
+        this.setSelectionRange(pos, pos);
+      });
+
+      document.getElementById('payBtn').addEventListener('click', submitPayment);
+    }
+
+    // ── Step 3: processing ────────────────────────────────────────
+
+    function showProcessing() {
+      document.getElementById('buyPanelBody').innerHTML = `
+        <div class="py-5 text-center">
+          <div class="spinner-border text-info mb-3" role="status"
+               style="width:2.2rem;height:2.2rem;">
+            <span class="visually-hidden">Processing...</span>
+          </div>
+          <div class="text-muted small mt-1">Processing payment...</div>
+        </div>`;
+    }
+
+    // ── Step 4: approved ──────────────────────────────────────────
+
+    function showApproved() {
+      document.getElementById('buyPanelBody').innerHTML = `
+        <div class="py-5 text-center">
+          <div style="font-size:2.8rem; color:#4ade80; line-height:1;">
+            <i class="bi bi-check-circle-fill"></i>
+          </div>
+          <div class="fw-semibold text-success mt-2">Payment approved!</div>
+          <div class="text-muted small mt-1">Issuing your ticket...</div>
+        </div>`;
+    }
+
+    // ── Payment submission ─────────────────────────────────────────
+
+    async function submitPayment() {
+      const cardNum    = (document.getElementById('cardNumber')?.value  ?? '').replace(/\s/g, '');
+      const cardName   = (document.getElementById('cardName')?.value    ?? '').trim();
+      const cardExpiry = (document.getElementById('cardExpiry')?.value  ?? '');
+      const cardCvv    = (document.getElementById('cardCvv')?.value     ?? '');
+
+      if (cardNum.length !== 16)              { showPayment('Please enter a valid 16-digit card number.'); return; }
+      if (!cardName)                          { showPayment('Please enter the cardholder name.'); return; }
+      if (!/^\d{2}\/\d{2}$/.test(cardExpiry)){ showPayment('Please enter a valid expiry date (MM/YY).'); return; }
+      if (cardCvv.length !== 3)               { showPayment('Please enter a valid 3-digit CVV.'); return; }
+
+      showProcessing();
+      await sleep(2000);
+      showApproved();
+      await sleep(1000);
+
+      try {
+        const res = await fetch('/passenger/buy-ticket', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ route: pendingRoute, valid_minutes: pendingMinutes })
+        });
+        const ticket = await res.json();
+
+        if (!res.ok) { showSelection(ticket.error || 'Purchase failed. Please try again.'); return; }
+
+        showSelection();
+
+        // Prepend new ticket card to list
+        const list = document.getElementById('ticketList');
+        if (list.querySelector('p')) list.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'ticket-card mb-3';
+        div.id = `ticket-${ticket.ticket_id}`;
+        list.prepend(div);
+        ticketMap.set(ticket.ticket_id, ticket);
+        startTicketTimer(ticket);
+
+      } catch {
+        showSelection('Network error. Please try again.');
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  TICKET CARD TIMERS
+    // ═══════════════════════════════════════════════════════════════
+
+    // ── ticketMap: id → ticket object (needed for event delegation) ──────────
+    const ticketMap = new Map();
+
+    // ── Ticket expiry timers ──────────────────────────────────────────────────
+    const ticketTimers = new Map();
+
+    function clearTicketTimer(id) {
+      const fn = ticketTimers.get(id);
+      if (fn) { fn(); ticketTimers.delete(id); }
+    }
+
+    // ── QR rotation timers ────────────────────────────────────────────────────
+    // Each active ticket runs a separate countdown for its 90-second QR window.
+    // At 10 seconds remaining the QR is refreshed automatically.
+    const qrTimers = new Map();
+
+    function clearQRTimer(id) {
+      const fn = qrTimers.get(id);
+      if (fn) { fn(); qrTimers.delete(id); }
+    }
+
+    function decodeQRPayload(qrPayload) {
+      try {
+        // URL-safe base64 uses - and _ instead of + and /
+        const standard = qrPayload.replace(/-/g, '+').replace(/_/g, '/');
+        return JSON.parse(atob(standard));
+      } catch { return null; }
+    }
+
+    async function refreshQR(ticket, btn = null) {
+      if (btn) { btn.disabled = true; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refreshing…'; }
+      try {
+        const res  = await fetch(`/passenger/ticket/${ticket.ticket_id}/refresh-qr`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) { if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh QR'; } return; }
+        ticket.qr_payload   = data.qr_payload;
+        ticket.qr_code_path = data.qr_code_path;
+        const img = document.getElementById(`qr-img-${ticket.ticket_id}`);
+        if (img) img.src = data.qr_code_path + '?t=' + Date.now();
+        startQRTimer(ticket);
+      } catch { /* silent — next auto cycle will retry */ }
+      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise"></i> Refresh QR'; }
+    }
+
+    function startQRTimer(ticket) {
+      clearQRTimer(ticket.ticket_id);
+      if (!ticket.qr_payload) return;
+      const decoded = decodeQRPayload(ticket.qr_payload);
+      if (!decoded || !decoded.qr_expires_at) return;
+      const expiresMs = new Date(decoded.qr_expires_at).getTime();
+
+      const iid = setInterval(() => {
+        const secsLeft = Math.max(0, (expiresMs - Date.now()) / 1000);
+        const countEl  = document.getElementById(`qr-count-${ticket.ticket_id}`);
+        if (countEl) countEl.textContent = Math.ceil(secsLeft) + 's';
+        if (secsLeft <= 10) {
+          clearQRTimer(ticket.ticket_id);
+          refreshQR(ticket);
+        }
+      }, 1000);
+
+      qrTimers.set(ticket.ticket_id, () => clearInterval(iid));
+    }
+
+    // ── renderers ─────────────────────────────────────────────────
+
+    function priceChip(ticket) {
+      return ticket.price
+        ? `<span class="badge bg-body-tertiary border border-secondary text-muted ms-1" style="font-size:0.68rem;">€${escapeHtml(ticket.price)}</span>`
+        : '';
+    }
+
+    function renderActivating(card, ticket, secondsRemaining) {
+      const pct = (Math.min(secondsRemaining, 60) / 60) * 100;
+      card.className = 'ticket-card mb-3';
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            ${priceChip(ticket)}
+            <div class="text-muted small">${escapeHtml(ticket.route)}</div>
+          </div>
+          <span class="badge bg-warning text-dark">Activating</span>
+        </div>
+        <div class="small text-muted mb-2 js-act-msg">
+          <i class="bi bi-clock-history me-1"></i>
+          Your ticket is being activated — available in
+          <strong class="js-act-secs">${Math.ceil(secondsRemaining)}</strong>s
+        </div>
+        <div class="progress" style="height:5px;">
+          <div class="progress-bar bg-warning js-act-bar" style="width:${pct.toFixed(1)}%;"></div>
+        </div>`;
+    }
+
+    function renderActive(card, ticket, secondsLeft, totalSeconds) {
+      const pct = Math.max(0, Math.min(100, (secondsLeft / Math.max(totalSeconds, 1)) * 100));
+      const decoded   = ticket.qr_payload ? decodeQRPayload(ticket.qr_payload) : null;
+      const qrExpiry  = decoded?.qr_expires_at ? Math.max(0, Math.ceil((new Date(decoded.qr_expires_at) - Date.now()) / 1000)) : null;
+      const qrBlock   = ticket.qr_code_path ? `
+        <div class="flex-shrink-0">
+          <img id="qr-img-${escapeHtml(ticket.ticket_id)}"
+               src="${escapeHtml(ticket.qr_code_path)}" alt="QR code" class="qr-img">
+          <div class="d-flex gap-1 mt-2">
+            <button class="btn btn-outline-warning btn-sm flex-fill js-refresh-qr"
+                    data-ticket-id="${escapeHtml(ticket.ticket_id)}"
+                    style="font-size:0.7rem;">
+              <i class="bi bi-arrow-clockwise"></i> Refresh QR
+            </button>
+            <a href="${escapeHtml(ticket.qr_code_path)}" download
+               class="btn btn-outline-info btn-sm" style="font-size:0.7rem;" title="Download QR">
+              <i class="bi bi-download"></i>
+            </a>
+          </div>
+          <div class="text-center mt-1" style="font-size:0.7rem; color:#94a3b8;">
+            QR expires in <span id="qr-count-${escapeHtml(ticket.ticket_id)}">${qrExpiry !== null ? qrExpiry + 's' : '—'}</span>
+          </div>
+        </div>` : '';
+
+      card.className = 'ticket-card mb-3';
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            ${priceChip(ticket)}
+            <div class="text-muted small">${escapeHtml(ticket.route)}</div>
+          </div>
+          <span class="badge bg-success">Active</span>
+        </div>
+        <div class="d-flex gap-3 align-items-start mb-2">
+          ${qrBlock}
+          <div class="small">
+            <div class="text-success mb-1">
+              <i class="bi bi-qr-code-scan me-1"></i>Scan available
+            </div>
+            ${ticket.used_at ? `<div class="text-info small mb-1"><i class="bi bi-check-circle me-1"></i>Boarded at ${escapeHtml(ticket.used_at)}</div>` : ''}
+            <div class="text-muted">
+              Expires in
+              <span class="js-valid-cnt fw-semibold text-light">${formatMMSS(secondsLeft)}</span>
+            </div>
+          </div>
+        </div>
+        <div class="progress" style="height:5px;">
+          <div class="progress-bar bg-success js-valid-bar" style="width:${pct.toFixed(1)}%;"></div>
+        </div>`;
+    }
+
+    function renderExpired(card, ticket) {
+      card.className = 'ticket-card mb-3 ticket-expired';
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <div>
+            ${priceChip(ticket)}
+            <div class="text-muted small">${escapeHtml(ticket.route)}</div>
+          </div>
+          <span class="badge bg-danger">Expired</span>
+        </div>
+        <div class="text-danger small mt-1">
+          <i class="bi bi-x-circle me-1"></i>Ticket expired
+        </div>`;
+    }
+
+    // NOTE: renderUsed() is reserved for future use.
+    // Currently, after first boarding the ticket stays in 'active' status so that
+    // the QR remains visible for bus inspectors to re-scan. The used_at field in
+    // the database records the exact boarding time. If we ever want to hide the QR
+    // after boarding (e.g. on a closed-gate metro), we would set status='used' in
+    // the backend and call this function.
+    function renderUsed(card, ticket) {
+      card.className = 'ticket-card mb-3 ticket-used';
+      card.innerHTML = `
+        <div class="d-flex justify-content-between align-items-start mb-1">
+          <div>
+            ${priceChip(ticket)}
+            <div class="text-muted small">${escapeHtml(ticket.route)}</div>
+          </div>
+          <span class="badge bg-secondary">Used</span>
+        </div>
+        <div class="text-muted small mt-1">
+          <i class="bi bi-check-circle me-1"></i>Ticket successfully used
+        </div>`;
+    }
+
+    // ── activation request ─────────────────────────────────────────
+
+    async function attemptActivation(ticket, card) {
+      const msgEl = card.querySelector('.js-act-msg');
+      const barEl = card.querySelector('.js-act-bar');
+      if (msgEl) msgEl.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Activating...';
+      if (barEl) barEl.style.width = '0%';
+
+      try {
+        const res  = await fetch(`/passenger/activate-ticket/${ticket.ticket_id}`, { method: 'POST' });
+        const data = await res.json();
+        if (res.ok) {
+          ticket.status       = 'active';
+          ticket.activated_at = data.activated_at;
+          startTicketTimer(ticket);
+        } else {
+          if (msgEl) msgEl.innerHTML =
+            `<span class="text-danger">${escapeHtml(data.error || 'Activation failed.')}</span>`;
+        }
+      } catch {
+        if (msgEl) msgEl.innerHTML =
+          '<span class="text-danger">Network error. Please refresh.</span>';
+      }
+    }
+
+    // ── main timer ─────────────────────────────────────────────────
+
+    function startTicketTimer(ticket) {
+      clearTicketTimer(ticket.ticket_id);
+
+      const card = document.getElementById(`ticket-${ticket.ticket_id}`);
+      if (!card) return;
+
+      const now         = Date.now();
+      const issuedMs    = new Date(ticket.issued_at).getTime();
+      const expiresMs   = new Date(ticket.expires_at).getTime();
+      const activatedMs = ticket.activated_at ? new Date(ticket.activated_at).getTime() : null;
+
+      if (ticket.status === 'expired') { renderExpired(card, ticket);  return; }
+      if (ticket.status !== 'pending' && now >= expiresMs) { renderExpired(card, ticket); return; }
+
+      // ── State 1: activating ──
+      if (ticket.status === 'pending') {
+        const activationRemaining = Math.max(0, 60 - (now - issuedMs) / 1000);
+
+        if (activationRemaining === 0) {
+          renderActivating(card, ticket, 0);
+          attemptActivation(ticket, card);
+          return;
+        }
+
+        renderActivating(card, ticket, activationRemaining);
+
+        const iid = setInterval(() => {
+          const remaining = Math.max(0, 60 - (Date.now() - issuedMs) / 1000);
+          if (remaining > 0) {
+            const secsEl = card.querySelector('.js-act-secs');
+            const barEl  = card.querySelector('.js-act-bar');
+            if (secsEl) secsEl.textContent = Math.ceil(remaining);
+            if (barEl)  barEl.style.width  = `${(remaining / 60) * 100}%`;
+          } else {
+            clearTicketTimer(ticket.ticket_id);
+            attemptActivation(ticket, card);
+          }
+        }, 1000);
+
+        ticketTimers.set(ticket.ticket_id, () => clearInterval(iid));
+        return;
+      }
+
+      // ── State 2: active ──
+      const secondsLeft  = (expiresMs - now) / 1000;
+      const totalSeconds = activatedMs
+        ? (expiresMs - activatedMs) / 1000
+        : (expiresMs - issuedMs)   / 1000;
+
+      renderActive(card, ticket, secondsLeft, totalSeconds);
+      startQRTimer(ticket);
+
+      const iid = setInterval(() => {
+        const left = (expiresMs - Date.now()) / 1000;
+        if (left <= 0) {
+          clearTicketTimer(ticket.ticket_id);
+          renderExpired(card, ticket);
+        } else {
+          const cntEl = card.querySelector('.js-valid-cnt');
+          const barEl = card.querySelector('.js-valid-bar');
+          if (cntEl) cntEl.textContent = formatMMSS(left);
+          if (barEl) barEl.style.width = `${Math.max(0, (left / Math.max(totalSeconds, 1)) * 100)}%`;
+        }
+      }, 1000);
+
+      ticketTimers.set(ticket.ticket_id, () => clearInterval(iid));
+    }
+
+    // ── Event delegation for QR refresh button ───────────────────
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.js-refresh-qr');
+      if (!btn) return;
+      const ticket = ticketMap.get(btn.dataset.ticketId);
+      if (ticket) await refreshQR(ticket, btn);
+    });
+
+    // ── load tickets ──────────────────────────────────────────────
+
+    async function loadTickets() {
+      const list = document.getElementById('ticketList');
+      ticketTimers.forEach(fn => fn());
+      ticketTimers.clear();
+      qrTimers.forEach(fn => fn());
+      qrTimers.clear();
+      ticketMap.clear();
+
+      try {
+        const res  = await fetch('/passenger/my-tickets');
+        const data = await res.json();
+
+        if (!data.tickets || data.tickets.length === 0) {
+          list.innerHTML = '<p class="text-muted small">No tickets yet — complete a purchase to get started!</p>';
+          return;
+        }
+
+        list.innerHTML = data.tickets
+          .map(t => `<div class="ticket-card mb-3" id="ticket-${escapeHtml(t.ticket_id)}"></div>`)
+          .join('');
+
+        data.tickets.forEach(t => {
+          ticketMap.set(t.ticket_id, t);
+          startTicketTimer(t);
+        });
+      } catch {
+        list.innerHTML = '<p class="text-danger small">Could not load tickets.</p>';
+      }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  JOURNEY CAP WIDGET
+    // ═══════════════════════════════════════════════════════════════
+
+    async function loadTripsToday() {
+      try {
+        const res  = await fetch('/passenger/trips-today');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const trips = data.trips_today ?? 0;
+        const cap   = data.daily_cap   ?? 3;
+        const pct   = Math.min(100, (trips / cap) * 100);
+
+        const widget  = document.getElementById('tripCapWidget');
+        const textEl  = document.getElementById('tripCapText');
+        const barEl   = document.getElementById('tripCapBar');
+
+        textEl.textContent = `${trips} / ${cap} trips today`;
+        barEl.style.width  = pct.toFixed(1) + '%';
+
+        // Colour: green → amber → red as cap approaches / exceeded
+        barEl.className = 'progress-bar ' + (
+          trips >= cap   ? 'bg-danger'  :
+          trips >= cap-1 ? 'bg-warning' : 'bg-info'
+        );
+
+        widget.classList.remove('d-none');
+      } catch { /* non-critical — widget stays hidden */ }
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  INIT
+    // ═══════════════════════════════════════════════════════════════
+    showSelection();
+    loadTickets();
+    loadTripsToday();
+  </script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Messina Zone Map — TransitSec</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+  <style>
+    body { background: #0f172a; color: #e2e8f0; font-family: Arial, sans-serif; }
+    .zone-ab  { fill: #1d4ed8; fill-opacity: 0.35; stroke: #3b82f6; stroke-width: 2; }
+    .zone-abc { fill: #15803d; fill-opacity: 0.25; stroke: #22c55e; stroke-width: 2; stroke-dasharray: 6 3; }
+    .coast    { fill: #1e3a5f; fill-opacity: 0.6; stroke: #38bdf8; stroke-width: 1.5; }
+    .strait   { fill: #0c4a6e; fill-opacity: 0.5; }
+    .place-dot      { fill: #f8fafc; }
+    .place-dot-abc  { fill: #86efac; }
+    .place-label    { font-size: 11px; fill: #e2e8f0; font-family: Arial, sans-serif; }
+    .place-label-abc{ font-size: 11px; fill: #86efac; font-family: Arial, sans-serif; }
+    .zone-title     { font-size: 13px; font-weight: bold; font-family: Arial, sans-serif; }
+    .price-tag      { font-size: 15px; font-weight: bold; font-family: Arial, sans-serif; }
+    .legend-ab  { background: rgba(59,130,246,0.35); border: 2px solid #3b82f6; }
+    .legend-abc { background: rgba(34,197,94,0.2);  border: 2px dashed #22c55e; }
+  </style>
+</head>
+<body class="p-3">
+
+  <div class="d-flex align-items-center gap-3 mb-3">
+    {% if back_url %}
+    <a href="{{ back_url }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-left"></i> Back
+    </a>
+    {% endif %}
+    <div>
+      <h1 class="h5 mb-0"><i class="bi bi-map me-2 text-info"></i>Messina Transit Zone Map</h1>
+      <small class="text-muted">Zone boundaries and fare areas for ATM Messina bus service</small>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-12 col-lg-8">
+      <div class="card bg-dark border-secondary">
+        <div class="card-body p-2">
+          <svg viewBox="0 0 520 780" xmlns="http://www.w3.org/2000/svg" style="width:100%; max-height:75vh;">
+
+            <!-- Strait of Messina (water background) -->
+            <rect width="520" height="780" fill="#0c2340"/>
+            <polygon class="strait" points="320,0 520,0 520,780 340,780"/>
+
+            <!-- Water label -->
+            <text x="420" y="390" text-anchor="middle" font-size="12" fill="#38bdf8" opacity="0.6" transform="rotate(90,420,390)">STRAIT OF MESSINA</text>
+
+            <!-- Sicily mainland coast shape (simplified Messina coastline) -->
+            <polygon class="coast"
+              points="60,0 300,0 310,40 315,90 310,150 300,200 285,260 275,320 265,380 255,440 245,500 230,560 210,620 185,680 155,730 120,760 80,780 40,780 20,750 10,700 15,640 20,580 30,520 40,460 50,400 55,340 55,280 58,220 60,160 62,100 60,0"/>
+
+            <!-- ABC ZONE outline (full extended area) -->
+            <polygon class="zone-abc"
+              points="62,20 295,20 308,70 312,130 305,190 290,250 278,310 268,370 258,430 248,490 232,550 212,610 188,670 160,720 130,750 95,765 65,760 45,740 30,710 22,670 28,620 35,570 44,510 52,450 58,390 60,330 60,270 62,210 63,140 62,20"/>
+
+            <!-- AB ZONE (city centre) -->
+            <polygon class="zone-ab"
+              points="90,120 270,120 278,170 272,230 260,290 248,350 235,410 218,460 195,500 170,530 145,545 118,540 95,520 80,490 75,450 80,410 88,370 92,330 92,280 90,230 88,170 90,120"/>
+
+            <!-- === ABC ZONE PLACES (green) === -->
+
+            <!-- Torre Faro / Torrefaro - north tip -->
+            <circle cx="290" cy="35" r="5" class="place-dot-abc"/>
+            <text x="300" y="30" class="place-label-abc">Torre Faro</text>
+            <text x="300" y="43" class="place-label-abc">(Torrefaro)</text>
+
+            <!-- Ganzirri -->
+            <circle cx="275" cy="75" r="4" class="place-dot-abc"/>
+            <text x="283" y="80" class="place-label-abc">Ganzirri</text>
+
+            <!-- Mortelle -->
+            <circle cx="255" cy="58" r="4" class="place-dot-abc"/>
+            <text x="263" y="55" class="place-label-abc">Mortelle</text>
+
+            <!-- Faro Superiore -->
+            <circle cx="240" cy="100" r="4" class="place-dot-abc"/>
+            <text x="248" y="97" class="place-label-abc">Faro Superiore</text>
+
+            <!-- Pace -->
+            <circle cx="95" cy="600" r="4" class="place-dot-abc"/>
+            <text x="35" y="598" class="place-label-abc">Pace</text>
+
+            <!-- Giampilieri -->
+            <circle cx="110" cy="660" r="5" class="place-dot-abc"/>
+            <text x="35" y="658" class="place-label-abc">Giampilieri</text>
+            <text x="35" y="670" class="place-label-abc">Marina</text>
+
+            <!-- Giampilieri Superiore -->
+            <circle cx="105" cy="700" r="4" class="place-dot-abc"/>
+            <text x="35" y="700" class="place-label-abc">Giampilieri Sup.</text>
+
+            <!-- Altolia -->
+            <circle cx="78" cy="730" r="4" class="place-dot-abc"/>
+            <text x="30" y="735" class="place-label-abc">Altolia</text>
+
+            <!-- Scaletta Zanclea -->
+            <circle cx="115" cy="745" r="4" class="place-dot-abc"/>
+            <text x="125" y="750" class="place-label-abc">Scaletta Zanclea</text>
+
+            <!-- === AB ZONE PLACES (white) === -->
+
+            <!-- Cairoli - heart of centre -->
+            <circle cx="215" cy="260" r="6" fill="#fbbf24"/>
+            <text x="225" y="258" class="place-label" fill="#fbbf24" font-weight="bold">Piazza Cairoli</text>
+            <text x="225" y="270" class="place-label" fill="#fbbf24" font-size="10">(City Centre)</text>
+
+            <!-- Duomo -->
+            <circle cx="220" cy="225" r="5" class="place-dot"/>
+            <text x="230" y="228" class="place-label">Duomo</text>
+
+            <!-- Annunziata -->
+            <circle cx="195" cy="300" r="5" class="place-dot"/>
+            <text x="205" y="303" class="place-label">Annunziata</text>
+
+            <!-- Stazione Centrale -->
+            <circle cx="240" cy="195" r="5" class="place-dot"/>
+            <text x="250" y="198" class="place-label">Stazione Centrale</text>
+
+            <!-- Via Garibaldi -->
+            <circle cx="230" cy="240" r="4" class="place-dot"/>
+            <text x="240" y="243" class="place-label">Via Garibaldi</text>
+
+            <!-- Santa Cecilia -->
+            <circle cx="175" cy="330" r="4" class="place-dot"/>
+            <text x="120" y="330" class="place-label">Santa Cecilia</text>
+
+            <!-- Gravitelli -->
+            <circle cx="155" cy="360" r="4" class="place-dot"/>
+            <text x="95" y="363" class="place-label">Gravitelli</text>
+
+            <!-- Camaro -->
+            <circle cx="145" cy="400" r="4" class="place-dot"/>
+            <text x="85" y="400" class="place-label">Camaro</text>
+
+            <!-- Giostra -->
+            <circle cx="175" cy="170" r="4" class="place-dot"/>
+            <text x="125" y="170" class="place-label">Giostra</text>
+
+            <!-- Bordonaro -->
+            <circle cx="162" cy="440" r="4" class="place-dot"/>
+            <text x="95" y="442" class="place-label">Bordonaro</text>
+
+            <!-- Provinciale -->
+            <circle cx="200" cy="155" r="4" class="place-dot"/>
+            <text x="148" y="155" class="place-label">Provinciale</text>
+
+            <!-- Tremestieri -->
+            <circle cx="175" cy="490" r="4" class="place-dot"/>
+            <text x="105" y="490" class="place-label">Tremestieri</text>
+
+            <!-- Villa San Giovanni ferry area label -->
+            <text x="370" y="200" text-anchor="middle" font-size="10" fill="#38bdf8" opacity="0.7">→ Villa San Giovanni</text>
+            <text x="370" y="215" text-anchor="middle" font-size="10" fill="#38bdf8" opacity="0.7">(Mainland Italy)</text>
+
+            <!-- Zone labels -->
+            <text x="135" y="290" class="zone-title" fill="#93c5fd" text-anchor="middle">AB ZONE</text>
+            <text x="135" y="306" class="price-tag" fill="#60a5fa" text-anchor="middle">€ 1.50</text>
+
+            <text x="85" y="560" class="zone-title" fill="#86efac" text-anchor="middle">ABC ZONE</text>
+            <text x="85" y="576" class="price-tag" fill="#4ade80" text-anchor="middle">€ 2.00</text>
+
+            <!-- North indicator -->
+            <text x="30" y="30" font-size="18" fill="#94a3b8">↑</text>
+            <text x="26" y="48" font-size="11" fill="#94a3b8">N</text>
+
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+      <!-- Legend -->
+      <div class="card bg-dark border-secondary mb-3">
+        <div class="card-header border-secondary">
+          <strong><i class="bi bi-info-circle me-2"></i>Zone Legend</strong>
+        </div>
+        <div class="card-body">
+          <div class="d-flex align-items-center gap-3 mb-3 p-2 rounded legend-ab">
+            <div>
+              <div class="fw-bold text-info">Messina AB zone</div>
+              <div class="text-white fs-5 fw-bold">€ 1.50</div>
+              <div class="text-muted small">Urban city centre</div>
+            </div>
+          </div>
+          <div class="d-flex align-items-center gap-3 p-2 rounded legend-abc">
+            <div>
+              <div class="fw-bold text-success">Messina ABC zone</div>
+              <div class="text-white fs-5 fw-bold">€ 2.00</div>
+              <div class="text-muted small">Extended suburban area</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AB Zone places -->
+      <div class="card bg-dark border-secondary mb-3">
+        <div class="card-header border-secondary text-info">
+          <strong><i class="bi bi-geo-alt me-1"></i>AB Zone — City Centre</strong>
+        </div>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">🟡 Piazza Cairoli <span class="text-muted">(Central hub)</span></li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Duomo / Cathedral</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Annunziata</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Via Garibaldi</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Stazione Centrale</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Santa Cecilia</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Gravitelli</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Camaro</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Giostra</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Bordonaro</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Provinciale</li>
+          <li class="list-group-item bg-dark border-secondary text-light small py-1">⚪ Tremestieri</li>
+        </ul>
+      </div>
+
+      <!-- ABC Zone places -->
+      <div class="card bg-dark border-secondary">
+        <div class="card-header border-secondary text-success">
+          <strong><i class="bi bi-geo-alt-fill me-1"></i>ABC Zone — Extended Area</strong>
+        </div>
+        <div class="card-body pb-1 pt-2">
+          <div class="text-muted small mb-2">Includes all AB zone areas plus:</div>
+        </div>
+        <ul class="list-group list-group-flush">
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Torre Faro (Torrefaro)</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Ganzirri</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Mortelle</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Faro Superiore</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Pace</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Giampilieri Marina</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Giampilieri Superiore</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Altolia</li>
+          <li class="list-group-item bg-dark border-secondary text-success small py-1">🟢 Scaletta Zanclea</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

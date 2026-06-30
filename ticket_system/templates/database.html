@@ -1,0 +1,313 @@
+{% extends "base.html" %}
+
+{% block title %}Database | TransitSec{% endblock %}
+{% block page_title %}Database Explorer{% endblock %}
+{% block eyebrow %}Live SQLite Schema &amp; Row Inspector{% endblock %}
+{% block actions %}
+  <button class="btn btn-primary btn-sm me-2" data-bs-toggle="modal" data-bs-target="#addAdminModal">
+    <i class="bi bi-person-plus me-1"></i> Add Admin
+  </button>
+  <button class="btn btn-info btn-sm" id="reloadDbBtn">
+    <i class="bi bi-arrow-clockwise"></i> Reload
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- ── Stat cards ────────────────────────────────────────────────────────── -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-4">
+    <div class="panel text-center py-3">
+      <div class="fs-2 fw-bold text-info" id="statTables">—</div>
+      <div class="text-muted small mt-1"><i class="bi bi-grid-3x3-gap me-1"></i>Tables</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4">
+    <div class="panel text-center py-3">
+      <div class="fs-2 fw-bold text-success" id="statRows">—</div>
+      <div class="text-muted small mt-1"><i class="bi bi-list-ul me-1"></i>Total Rows</div>
+    </div>
+  </div>
+  <div class="col-12 col-md-4">
+    <div class="panel text-center py-3">
+      <div class="fs-2 fw-bold text-warning" id="statIndexes">—</div>
+      <div class="text-muted small mt-1"><i class="bi bi-lightning-charge me-1"></i>Indexes</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Table inspector ───────────────────────────────────────────────────── -->
+<div class="panel">
+  <div class="section-heading mb-3">
+    <h2><i class="bi bi-table me-2"></i>Table Inspector</h2>
+    <span id="dbLoadStatus">Loading…</span>
+  </div>
+
+  <ul class="nav nav-tabs mb-3" id="dbTabs" role="tablist"></ul>
+  <div class="tab-content" id="dbTabContent"></div>
+</div>
+{% endblock %}
+
+<!-- ── Add Admin modal ───────────────────────────────────────────────────── -->
+<div class="modal fade" id="addAdminModal" tabindex="-1" aria-labelledby="addAdminModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content bg-dark border border-secondary">
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title" id="addAdminModalLabel">
+          <i class="bi bi-shield-lock me-2 text-primary"></i>Add Admin Account
+        </h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="addAdminForm">
+        <div class="modal-body">
+          <input type="hidden" name="_csrf" id="adminCsrfToken" value="{{ csrf_token() }}">
+
+          <div class="mb-3">
+            <label class="form-label small text-muted">Full Name</label>
+            <input type="text" class="form-control bg-dark text-light border-secondary"
+                   name="full_name" id="adminFullName" placeholder="e.g. Maria Rossi" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small text-muted">Email Address</label>
+            <input type="email" class="form-control bg-dark text-light border-secondary"
+                   name="email" id="adminEmail" placeholder="maria@atm.messina.it" required>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small text-muted">Password <span class="text-danger">*</span></label>
+            <input type="password" class="form-control bg-dark text-light border-secondary"
+                   name="password" id="adminPassword" placeholder="Min 8 characters" required minlength="8">
+            <div class="form-text text-muted">Stored as a PBKDF2-SHA256 hash — never in plaintext.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small text-muted">Role</label>
+            <select class="form-select bg-dark text-light border-secondary" name="role" id="adminRole">
+              <option value="inspector">Inspector — scan QR codes, view logs</option>
+              <option value="admin" selected>Admin — full dashboard access</option>
+              <option value="superadmin">Superadmin — create/manage other admins</option>
+            </select>
+          </div>
+
+          <div id="adminFormAlert" class="alert d-none py-2 small"></div>
+        </div>
+        <div class="modal-footer border-secondary">
+          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="adminSubmitBtn">
+            <i class="bi bi-person-check me-1"></i>Create Admin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% block scripts %}
+<script>
+const CATEGORY_COLOR = {
+  auth:     { border:"#0d6efd", badge:"primary"   },
+  transit:  { border:"#198754", badge:"success"   },
+  security: { border:"#dc3545", badge:"danger"    },
+  other:    { border:"#6c757d", badge:"secondary" },
+};
+
+const SENSITIVE = new Set(["password_hash", "qr_payload"]);
+
+function esc(s) {
+  return String(s==null?"":s)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;")
+    .replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function fmtCell(col, v) {
+  if (v === null || v === undefined) return '<span class="text-muted fst-italic">null</span>';
+  if (SENSITIVE.has(col)) return '<span class="text-warning font-monospace" title="hidden">••••••••</span>';
+  const s = String(v);
+  return s.length > 55
+    ? `<span title="${esc(s)}">${esc(s.slice(0,52))}…</span>`
+    : esc(s);
+}
+
+function typeBadge(col) {
+  const t = (col.type||"TEXT").toUpperCase();
+  const cls = t.includes("INT")?"info": t.includes("REAL")?"warning":"light";
+  let ex = "";
+  if (col.pk)      ex += ' <span class="badge bg-warning text-dark ms-1">PK</span>';
+  if (col.notnull) ex += ' <span class="badge bg-secondary ms-1">NOT NULL</span>';
+  if (col.default!=null) ex += ` <span class="badge bg-dark border ms-1">DEFAULT ${esc(col.default)}</span>`;
+  return `<span class="badge bg-${cls} text-dark">${esc(t)}</span>${ex}`;
+}
+
+async function loadDb() {
+  document.getElementById("dbLoadStatus").textContent = "Loading…";
+  let data;
+  try {
+    const r = await fetch("/api/admin/database");
+    if (!r.ok) throw new Error(r.statusText);
+    data = await r.json();
+  } catch(e) {
+    document.getElementById("dbLoadStatus").textContent = "Error: " + e.message;
+    return;
+  }
+
+  const { tables, table_order, stats } = data;
+  document.getElementById("statTables").textContent  = stats.table_count;
+  document.getElementById("statRows").textContent    = stats.total_rows.toLocaleString();
+  document.getElementById("statIndexes").textContent = stats.total_indexes;
+
+  const tabList    = document.getElementById("dbTabs");
+  const tabContent = document.getElementById("dbTabContent");
+  tabList.innerHTML = "";
+  tabContent.innerHTML = "";
+
+  (table_order || Object.keys(tables)).forEach((tname, idx) => {
+    const t = tables[tname];
+    if (!t) return;
+    const c = CATEGORY_COLOR[t.category] || CATEGORY_COLOR.other;
+    const active = idx === 0;
+    const tabId  = `tab-${tname}`;
+    const paneId = `pane-${tname}`;
+
+    /* tab button */
+    tabList.insertAdjacentHTML("beforeend", `
+      <li class="nav-item" role="presentation">
+        <button class="nav-link ${active?"active":""}" id="${tabId}"
+          data-bs-toggle="tab" data-bs-target="#${paneId}"
+          type="button" role="tab"
+          style="border-top:2px solid ${c.border};">
+          <i class="bi bi-${esc(t.icon||"table")} me-1"></i>
+          ${esc(t.label||tname)}
+          <span class="badge bg-${c.badge} text-dark ms-1">${t.row_count}</span>
+        </button>
+      </li>`);
+
+    /* column schema rows */
+    const colRows = (t.columns||[]).map(col => `
+      <tr>
+        <td class="font-monospace text-info small">${esc(col.name)}</td>
+        <td>${typeBadge(col)}</td>
+        <td class="text-muted small">${col.default!=null?esc(col.default):""}</td>
+      </tr>`).join("");
+
+    /* index badges */
+    const idxBadges = (t.indexes||[]).length
+      ? (t.indexes||[]).map(ix =>
+          `<span class="badge bg-dark border me-1 mb-1"><i class="bi bi-lightning-charge-fill me-1 text-warning"></i>${esc(ix)}</span>`
+        ).join("")
+      : '<span class="text-muted small">none</span>';
+
+    /* data table */
+    const cols = (t.columns||[]).map(c => c.name);
+    const dataHead = cols.map(n =>
+      `<th class="font-monospace small text-nowrap">${SENSITIVE.has(n)?"🔒 ":""}${esc(n)}</th>`
+    ).join("");
+
+    const dataBody = !(t.rows||[]).length
+      ? `<tr><td colspan="${cols.length}" class="text-center text-muted py-3 fst-italic">No rows yet</td></tr>`
+      : (t.rows||[]).map(row =>
+          `<tr>${cols.map(n=>`<td class="small text-nowrap">${fmtCell(n,row[n])}</td>`).join("")}</tr>`
+        ).join("");
+
+    tabContent.insertAdjacentHTML("beforeend", `
+      <div class="tab-pane fade ${active?"show active":""}" id="${paneId}" role="tabpanel">
+
+        <p class="text-muted mb-3"
+           style="border-left:3px solid ${c.border};padding-left:.75rem;font-size:.9rem;">
+          ${esc(t.description||"")}
+        </p>
+
+        <div class="row g-3 mb-3">
+          <div class="col-12 col-lg-7">
+            <div class="panel h-100 p-3" style="border-top:2px solid ${c.border}">
+              <div class="d-flex align-items-center mb-2">
+                <span class="fw-semibold me-2">Column Schema</span>
+                <span class="badge bg-secondary">${t.columns.length} columns</span>
+              </div>
+              <div class="table-responsive">
+                <table class="table table-dark table-sm align-middle mb-0">
+                  <thead><tr><th>Name</th><th>Type &amp; Constraints</th><th>Default</th></tr></thead>
+                  <tbody>${colRows}</tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-lg-5">
+            <div class="panel h-100 p-3" style="border-top:2px solid ${c.border}">
+              <div class="fw-semibold mb-2">Indexes</div>
+              <div class="mb-3">${idxBadges}</div>
+              <hr class="border-secondary">
+              <div class="d-flex justify-content-between align-items-center mt-2">
+                <span class="text-muted small">Stored rows</span>
+                <span class="fs-4 fw-bold" style="color:${c.border}">
+                  ${t.row_count.toLocaleString()}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel p-3" style="border-top:2px solid ${c.border}">
+          <div class="d-flex align-items-center mb-2">
+            <span class="fw-semibold me-2">Recent Rows</span>
+            <span class="text-muted small">(newest first · max 40 · sensitive columns masked)</span>
+          </div>
+          <div class="table-responsive" style="max-height:340px;overflow-y:auto;">
+            <table class="table table-dark table-hover table-sm align-middle mb-0">
+              <thead class="sticky-top" style="background:#0d1117">
+                <tr>${dataHead}</tr>
+              </thead>
+              <tbody>${dataBody}</tbody>
+            </table>
+          </div>
+        </div>
+
+      </div>`);
+  });
+
+  document.getElementById("dbLoadStatus").textContent =
+    `${stats.table_count} tables · ${stats.total_rows.toLocaleString()} rows · ${stats.total_indexes} indexes`;
+}
+
+/* ── Add Admin form ─────────────────────────────────────────────────────── */
+document.addEventListener("DOMContentLoaded", () => {
+  loadDb();
+  document.getElementById("reloadDbBtn").addEventListener("click", loadDb);
+
+  document.getElementById("addAdminForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const btn   = document.getElementById("adminSubmitBtn");
+    const alert = document.getElementById("adminFormAlert");
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Creating…';
+    alert.className = "alert d-none py-2 small";
+
+    const body = new FormData(this);
+    try {
+      const resp = await fetch("/api/admin/create-admin", { method: "POST", body });
+      const data = await resp.json();
+      if (data.ok) {
+        alert.className = "alert alert-success py-2 small";
+        alert.textContent = data.message;
+        this.reset();
+        // refresh the database view so new admin row appears immediately
+        setTimeout(() => {
+          loadDb();
+          const modal = bootstrap.Modal.getInstance(document.getElementById("addAdminModal"));
+          if (modal) modal.hide();
+          alert.className = "alert d-none py-2 small";
+        }, 1400);
+      } else {
+        alert.className = "alert alert-danger py-2 small";
+        alert.textContent = data.error || "Unknown error.";
+      }
+    } catch(err) {
+      alert.className = "alert alert-danger py-2 small";
+      alert.textContent = "Network error: " + err.message;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-person-check me-1"></i>Create Admin';
+    }
+  });
+});
+</script>
+{% endblock %}

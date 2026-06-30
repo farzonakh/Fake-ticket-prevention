@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | TransitSec{% endblock %}
+{% block page_title %}Operations Dashboard{% endblock %}
+{% block eyebrow %}Live Security Overview{% endblock %}
+{% block actions %}
+  <button class="btn btn-outline-info btn-sm" data-action="refresh-dashboard">
+    <i class="bi bi-arrow-clockwise"></i> Refresh
+  </button>
+{% endblock %}
+
+{% block content %}
+<!-- Toast container: fraud alert toasts appear here (top-right, fixed) -->
+<div id="toastContainer"></div>
+
+<!-- ── Metric cards ─────────────────────────────────────────────────────── -->
+<section class="metric-grid">
+  <article class="metric-card">
+    <span>Total scans</span>
+    <strong id="totalScans">0</strong>
+    <small>All validation attempts</small>
+  </article>
+  <article class="metric-card">
+    <span>Valid scans</span>
+    <strong id="validScans">0</strong>
+    <small>Accepted tickets</small>
+  </article>
+  <article class="metric-card">
+    <span>Rejected scans</span>
+    <strong id="rejectedScans">0</strong>
+    <small>Invalid or expired tickets</small>
+  </article>
+  <article class="metric-card">
+    <span>Attack events</span>
+    <strong id="attackEvents">0</strong>
+    <small>Detected fraud attempts</small>
+  </article>
+</section>
+
+<!-- ── Main content row ────────────────────────────────────────────────── -->
+<section class="row g-3 mt-1">
+
+  <!-- Live fraud alert feed -->
+  <div class="col-12 col-xl-4">
+    <div class="panel h-100">
+      <div class="section-heading">
+        <h2><span id="liveDot" class="live-dot" title="Polling every 5 seconds"></span>Live Fraud Alerts</h2>
+        <span id="lastUpdated">Loading...</span>
+      </div>
+      <div id="alertList" class="alert-list mt-3"></div>
+    </div>
+  </div>
+
+  <!-- Charts -->
+  <div class="col-12 col-xl-8">
+    <div class="row g-3">
+
+      <!-- Doughnut: valid vs invalid -->
+      <div class="col-12 col-lg-6">
+        <div class="panel chart-panel">
+          <h2>Valid vs Invalid Scans</h2>
+          <canvas id="validInvalidChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Bar: risk score distribution -->
+      <div class="col-12 col-lg-6">
+        <div class="panel chart-panel">
+          <h2>Risk Score Distribution</h2>
+          <canvas id="riskChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Horizontal bar: suspicious activity by route -->
+      <div class="col-12">
+        <div class="panel chart-panel wide-chart">
+          <h2>Suspicious Activity by Route</h2>
+          <canvas id="routeChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Horizontal bar: attack event types -->
+      <div class="col-12">
+        <div class="panel chart-panel wide-chart">
+          <h2>Attack Events by Type</h2>
+          <canvas id="attackChart"></canvas>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── Recently activated tickets ─────────────────────────────────────── -->
+<section class="panel mt-3">
+  <div class="section-heading">
+    <h2>Recently Activated Tickets</h2>
+    <span>Tickets passengers just boarded with</span>
+  </div>
+  <div class="table-responsive mt-3">
+    <table class="table table-dark table-hover align-middle data-table">
+      <thead>
+        <tr>
+          <th>Ticket ID</th>
+          <th>Passenger</th>
+          <th>Route</th>
+          <th>Activated at</th>
+          <th>Expires at</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="activatedTable">
+        <tr><td colspan="6" class="text-muted-cell">Loading...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ── Suspicious activity log ────────────────────────────────────────── -->
+<section class="panel mt-3">
+  <div class="section-heading">
+    <h2>Suspicious Scan Activity</h2>
+    <span>Highest risk scans first</span>
+  </div>
+  <div class="table-responsive mt-3">
+    <table class="table table-dark table-hover align-middle data-table">
+      <thead>
+        <tr>
+          <th>Time</th>
+          <th>Ticket</th>
+          <th>Route</th>
+          <th>Result</th>
+          <th>Reason</th>
+          <th>Risk score</th>
+        </tr>
+      </thead>
+      <tbody id="activityTable"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

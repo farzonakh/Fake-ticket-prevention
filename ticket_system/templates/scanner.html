@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+
+{% block title %}QR Scanner | TransitSec{% endblock %}
+{% block page_title %}Live QR Validation{% endblock %}
+{% block eyebrow %}Gate and Inspector Workflow{% endblock %}
+
+{% block head %}
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<style>
+  #cameraContainer {
+    border: 1px solid #334155;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #0f172a;
+  }
+  /* Override the library's white inner box */
+  #cameraPreview {
+    background: #0f172a;
+  }
+  #cameraPreview video {
+    border-radius: 0;
+  }
+  #cameraPreview img {
+    filter: invert(1) opacity(0.2);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="/zone-map?back=/admin/scanner" target="_blank" class="btn btn-outline-info btn-sm">
+    <i class="bi bi-map me-1"></i> View Zone Map
+  </a>
+  <span class="text-muted small ms-2">AB zone €1.50 · ABC zone €2.00</span>
+</div>
+<section class="row g-3">
+  <div class="col-12 col-xl-5">
+    <div class="panel">
+      <h2>Scan Ticket</h2>
+      <form id="scanForm" class="mt-3">
+
+        <button type="button" class="btn btn-outline-secondary w-100 mb-3" id="startCameraBtn">
+          <i class="bi bi-camera-video"></i> Scan with camera
+        </button>
+
+        <div id="cameraContainer" style="display:none;" class="mb-3">
+          <div id="cameraPreview"></div>
+          <button type="button" class="btn btn-outline-danger btn-sm w-100 mt-2" id="stopCameraBtn"
+                  style="border-radius:0 0 6px 6px; border-top:1px solid #334155;">
+            <i class="bi bi-camera-video-off"></i> Stop camera
+          </button>
+        </div>
+
+        <label class="form-label" for="qrPayload">QR payload</label>
+        <textarea class="form-control mb-3 code-input" id="qrPayload" rows="6" required
+                  placeholder="Paste QR payload here, or use camera above"></textarea>
+
+        <div class="row g-2">
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="scanRoute">Zone / Route</label>
+            <select class="form-select" id="scanRoute">
+              <option value="Messina AB zone">Messina AB zone</option>
+              <option value="Messina ABC zone">Messina ABC zone</option>
+            </select>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="form-label" for="scannerLocation">Bus number</label>
+            <select class="form-select" id="scannerLocation">
+              <option value="Bus 1">Bus 1</option>
+              <option value="Bus 22">Bus 22</option>
+              <option value="Bus 24">Bus 24</option>
+              <option value="Bus 24/">Bus 24/</option>
+            </select>
+          </div>
+          <input type="hidden" id="scannerId" value="scanner-web-01">
+        </div>
+
+        <button class="btn btn-info w-100 mt-3" type="submit">
+          <i class="bi bi-qr-code-scan"></i> Validate ticket
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-7">
+    <div class="panel h-100">
+      <h2>Validation Result</h2>
+      <div id="scanResult" class="scan-result mt-3">
+        <i class="bi bi-shield-check"></i>
+        <p>Waiting for QR payload.</p>
+      </div>
+      <div class="table-responsive mt-4">
+        <table class="table table-dark table-hover align-middle data-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Ticket</th>
+              <th>Result</th>
+              <th>Reason</th>
+              <th>AI Risk</th>
+            </tr>
+          </thead>
+          <tbody id="scannerRecentTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let scanner = null;
+
+  function startCamera() {
+    document.getElementById("cameraContainer").style.display = "block";
+    document.getElementById("startCameraBtn").style.display = "none";
+
+    scanner = new Html5Qrcode("cameraPreview");
+
+    scanner.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      (decodedText) => {
+        document.getElementById("qrPayload").value = decodedText;
+        stopCamera();
+      },
+      () => {}
+    ).catch((err) => {
+      console.error("Camera start failed:", err);
+      stopCamera();
+    });
+  }
+
+  function stopCamera() {
+    const container = document.getElementById("cameraContainer");
+    const startBtn = document.getElementById("startCameraBtn");
+
+    if (scanner) {
+      scanner.stop()
+        .catch(() => {})
+        .finally(() => {
+          scanner.clear();
+          scanner = null;
+          container.style.display = "none";
+          startBtn.style.display = "";
+        });
+    } else {
+      container.style.display = "none";
+      startBtn.style.display = "";
+    }
+  }
+
+  document.getElementById("startCameraBtn").addEventListener("click", startCamera);
+  document.getElementById("stopCameraBtn").addEventListener("click", stopCamera);
+</script>
+{% endblock %}

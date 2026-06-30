@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block title %}Tickets | TransitSec{% endblock %}
+{% block page_title %}Ticket Management{% endblock %}
+{% block eyebrow %}Issue, Inspect, and Track Tickets{% endblock %}
+{% block actions %}
+  <button class="btn btn-info btn-sm" data-action="reload-tickets">
+    <i class="bi bi-arrow-clockwise"></i> Reload
+  </button>
+{% endblock %}
+
+{% block content %}
+<section class="row g-3">
+  <div class="col-12">
+    <div class="panel">
+      <div class="section-heading">
+        <h2>Ticket Registry</h2>
+        <span>SQLite table preview</span>
+      </div>
+      <div class="table-responsive mt-3">
+        <table class="table table-dark table-hover align-middle data-table">
+          <thead>
+            <tr>
+              <th>Ticket</th>
+              <th>Passenger</th>
+              <th>Route</th>
+              <th>Status</th>
+              <th>Issued</th>
+              <th>Expires</th>
+              <th>QR</th>
+            </tr>
+          </thead>
+          <tbody id="ticketsTable"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
